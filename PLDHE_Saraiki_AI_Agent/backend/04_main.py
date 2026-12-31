@@ -30,6 +30,7 @@ app.include_router(import_module("backend.12_service_details").router)
 app.include_router(import_module("backend.13_conversational_intake").router)
 app.include_router(import_module("backend.14_conversation_handoff").router)
 app.include_router(import_module("backend.15_farmer_case_status").router)
+app.include_router(import_module("backend.17_ai_intake").router)
 
 
 def db_config() -> dict:

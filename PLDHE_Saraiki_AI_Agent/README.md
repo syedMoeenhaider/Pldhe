@@ -26,3 +26,27 @@ Database credentials are read from environment variables, never hard-coded:
 2. Set the environment variables above.
 3. Start the backend with `start_backend.ps1` on Windows, or run uvicorn against the main module in `backend/`.
 4. Import the workflows in `n8n/` into n8n and point them at the backend.
+
+## AI / LLM layer
+
+The understanding layer (`backend/16_llm_client.py`, `backend/17_ai_intake.py`)
+is local-first and free:
+
+- **Primary: Ollama + Qwen3 8B** — best free local model for this automation:
+  strong Urdu/Saraiki understanding and strict JSON extraction, no API key,
+  no per-call cost. Install Ollama, then `ollama pull qwen3:8b`
+  (use `qwen3:14b` on a bigger machine, `qwen3:4b` on a small one).
+- **Fallback (free API tiers):** Groq (`llama-3.3-70b-versatile`), Gemini
+  (`gemini-2.5-flash`), or OpenRouter free models. Set
+  `PLDHE_LLM_FALLBACK` + `PLDHE_LLM_FALLBACK_API_KEY` — see `.env.example`.
+
+Endpoints (send header `X-PLDHE-Automation-Key`):
+
+- `GET /internal/ai/health` — provider, model, reachability
+- `POST /internal/ai/extract` — `{"text": "meri gaye bimar hai..."}` returns
+  structured JSON: service type, species, description, urgency, confidence,
+  missing fields, and the next question to ask in Saraiki
+- `POST /internal/ai/reply` — short spoken-style Saraiki/Urdu reply
+
+The model never diagnoses or prescribes; sick animals are routed to a
+veterinarian and service problems to a complaint.
