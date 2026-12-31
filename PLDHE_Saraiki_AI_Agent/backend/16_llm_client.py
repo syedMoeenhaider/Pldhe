@@ -1,31 +1,27 @@
-"""PLDHE LLM client — local-first, free-API fallback.
+"""PLDHE LLM client — free API first (best for Saraiki), local optional.
 
-Why this design
----------------
-The Saraiki agent needs a model that is good at (a) Urdu/Saraiki/Roman-Urdu
-understanding, (b) strict JSON extraction for automation, and (c) running
-for free. The best fit is a local open model served by Ollama, with a free
-cloud API as fallback when the local machine is off or too slow:
+Choice (checked Dec 2026): no heavy local model. The agent calls a free
+cloud API, so any laptop/phone backend can run it:
 
-Primary (local, free forever, no API key):
-    Ollama + Qwen3 8B  ->  ollama pull qwen3:8b
-    - Strong multilingual (Urdu script included), strong JSON/tool output
-      for its size, runs on a normal laptop CPU/GPU.
-    - Bigger machine? qwen3:14b is better. Very small machine? qwen3:4b.
-    - Ollama exposes an OpenAI-compatible API at http://127.0.0.1:11434/v1
+Primary (free API, best Saraiki/Urdu understanding):
+    Google Gemini 2.5 Flash — free tier in Google AI Studio, no credit card.
+    Key: https://aistudio.google.com/apikey
+    Free limits are modest (roughly 10 requests/min, ~250/day for Flash;
+    exact quota is shown in AI Studio), which is enough for demo/pilot use.
+    Note: free-tier inputs may be used by Google to improve its products,
+    so do not send sensitive personal data.
 
-Fallbacks (free tiers, API key required, set only one):
-    Groq      — very fast, free tier. Model: llama-3.3-70b-versatile
-                or qwen/qwen3-32b. Key: https://console.groq.com/keys
-    Gemini    — free tier. Model: gemini-2.5-flash
-                Key: https://aistudio.google.com/apikey
-    OpenRouter— free models (ids ending in :free).
-                Key: https://openrouter.ai/keys
+Fallback (free API, very fast, strong Urdu via Qwen):
+    Groq + qwen/qwen3.8-27b — free tier, no credit card.
+    Key: https://console.groq.com/keys
+    (Older Llama models left Groq's free plan in Aug 2026; do not use them.)
+    Also supported: OpenRouter free models, and Ollama local models if a
+    machine is available (ollama pull qwen3:8b).
 
 Configuration (environment variables only, never hard-code keys):
-    PLDHE_LLM_PROVIDER   ollama | groq | gemini | openrouter  (default ollama)
+    PLDHE_LLM_PROVIDER   gemini | groq | openrouter | ollama (default gemini)
     PLDHE_LLM_MODEL      override the model id
-    PLDHE_LLM_API_KEY    required for groq/gemini/openrouter
+    PLDHE_LLM_API_KEY    required for gemini/groq/openrouter
     PLDHE_LLM_BASE_URL   override the API base URL
     PLDHE_LLM_TIMEOUT    seconds, default 60
     PLDHE_LLM_FALLBACK   optional second provider, e.g. "groq"
@@ -51,7 +47,7 @@ PROVIDERS = {
     },
     "groq": {
         "base_url": "https://api.groq.com/openai/v1",
-        "model": "llama-3.3-70b-versatile",
+        "model": "qwen/qwen3.8-27b",
         "needs_key": True,
     },
     "gemini": {
@@ -72,7 +68,7 @@ class LLMError(RuntimeError):
 
 
 def _config(prefix: str = "PLDHE_LLM") -> dict:
-    provider = os.getenv(f"{prefix}_PROVIDER", "ollama").strip().lower()
+    provider = os.getenv(f"{prefix}_PROVIDER", "gemini").strip().lower()
     if provider not in PROVIDERS:
         raise LLMError(f"Unknown {prefix}_PROVIDER: {provider}")
     defaults = PROVIDERS[provider]

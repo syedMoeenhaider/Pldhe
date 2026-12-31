@@ -30,15 +30,18 @@ Database credentials are read from environment variables, never hard-coded:
 ## AI / LLM layer
 
 The understanding layer (`backend/16_llm_client.py`, `backend/17_ai_intake.py`)
-is local-first and free:
+uses a **free cloud API — no heavy local model**:
 
-- **Primary: Ollama + Qwen3 8B** — best free local model for this automation:
-  strong Urdu/Saraiki understanding and strict JSON extraction, no API key,
-  no per-call cost. Install Ollama, then `ollama pull qwen3:8b`
-  (use `qwen3:14b` on a bigger machine, `qwen3:4b` on a small one).
-- **Fallback (free API tiers):** Groq (`llama-3.3-70b-versatile`), Gemini
-  (`gemini-2.5-flash`), or OpenRouter free models. Set
-  `PLDHE_LLM_FALLBACK` + `PLDHE_LLM_FALLBACK_API_KEY` — see `.env.example`.
+- **Primary: Google Gemini 2.5 Flash** — best free option for Saraiki/Urdu
+  understanding and strict JSON extraction. Free key, no credit card:
+  https://aistudio.google.com/apikey (free quota is modest, roughly
+  10 requests/min and ~250/day; exact limits show in AI Studio).
+  Free-tier inputs may be used by Google to improve its products, so do
+  not send sensitive personal data.
+- **Fallback: Groq + Qwen3.8 27B** — free tier, very fast, strong Urdu.
+  Free key: https://console.groq.com/keys
+- OpenRouter free models and local Ollama models are also supported by
+  changing `PLDHE_LLM_PROVIDER` — see `.env.example`.
 
 Endpoints (send header `X-PLDHE-Automation-Key`):
 
