@@ -32,10 +32,10 @@ Database credentials are read from environment variables, never hard-coded:
 The understanding layer (`backend/16_llm_client.py`, `backend/17_ai_intake.py`)
 uses a **free cloud API — no heavy local model**:
 
-- **Primary: Google Gemini 2.5 Flash** — best free option for Saraiki/Urdu
+- **Primary: Google Gemini 3.5 Flash-Lite** — best free option for Saraiki/Urdu
   understanding and strict JSON extraction. Free key, no credit card:
-  https://aistudio.google.com/apikey (free quota is modest, roughly
-  10 requests/min and ~250/day; exact limits show in AI Studio).
+  https://aistudio.google.com/apikey (free quota is modest, modest;
+  exact limits show in AI Studio).
   Free-tier inputs may be used by Google to improve its products, so do
   not send sensitive personal data.
 - **Fallback: Groq + Qwen3.8 27B** — free tier, very fast, strong Urdu.

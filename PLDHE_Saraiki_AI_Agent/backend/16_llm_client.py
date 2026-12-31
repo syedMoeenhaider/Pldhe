@@ -4,7 +4,7 @@ Choice (checked Dec 2026): no heavy local model. The agent calls a free
 cloud API, so any laptop/phone backend can run it:
 
 Primary (free API, best Saraiki/Urdu understanding):
-    Google Gemini 2.5 Flash — free tier in Google AI Studio, no credit card.
+    Google Gemini 3.5 Flash-Lite — free tier in Google AI Studio, no credit card.
     Key: https://aistudio.google.com/apikey
     Free limits are modest (roughly 10 requests/min, ~250/day for Flash;
     exact quota is shown in AI Studio), which is enough for demo/pilot use.
@@ -52,7 +52,7 @@ PROVIDERS = {
     },
     "gemini": {
         "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
-        "model": "gemini-2.5-flash",
+        "model": "gemini-3.5-flash-lite",
         "needs_key": True,
     },
     "openrouter": {
