@@ -1,0 +1,249 @@
+{
+  "name": "PLDHE - 06 Demo Doctor Response and Visit Tracking",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "efbc7b38-743d-46d5-a01e-a0eefdaada16",
+      "name": "Manual Demo Doctor Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d5b9e907-1fc1-4d8b-b868-61626f39c43c",
+              "name": "referral_id",
+              "value": "1dff552d-efed-4743-8460-7ba236fe9fb4",
+              "type": "string"
+            },
+            {
+              "id": "04ff46e5-3f89-41bb-8e5e-9c851b3bd512",
+              "name": "case_id",
+              "value": "6cc08f6b-3890-431c-8723-41b153066845",
+              "type": "string"
+            },
+            {
+              "id": "0a094889-d78f-4c3b-a7f7-cadca0e33d10",
+              "name": "tracking_id",
+              "value": "PLDHE-CFC2B2D557E7EA1FF42E",
+              "type": "string"
+            },
+            {
+              "id": "e8808cf5-8e07-4717-b674-f4b757dcb733",
+              "name": "doctor_staff_id",
+              "value": "56174d4c-24a3-4c4d-bade-3be0b3c30d46",
+              "type": "string"
+            },
+            {
+              "id": "df9c7496-2f55-445b-b340-df3c265a2973",
+              "name": "action",
+              "value": "accept",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a5900323-4cc5-4b6a-8a29-2ebe2c8cbfb5",
+      "name": "Select Explicit Doctor Action",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://127.0.0.1:8001/internal/veterinary/demo/referrals/' + encodeURIComponent($json.referral_id) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "66867b62-1c3b-47ad-8e93-2b1d366e37f7",
+      "name": "Read Current Demo Assignment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items=$input.all(), x=$('Select Explicit Doctor Action').first().json;\nif(items.length!==1 || !['accept','decline','complete'].includes(x.action)){\n  throw new Error('Select an explicit demo action: accept, decline, or complete');\n}\nconst d=items[0].json,r=d.referral;\nif(!r||r.referral_id!==x.referral_id||r.case_id!==x.case_id||r.is_test!==true||\n   r.dispatch_allowed!==false||!Array.isArray(d.assignments)){\n  throw new Error('Matching synthetic referral required');\n}\nconst found=d.assignments.filter(a=>a.staff_id===x.doctor_staff_id&&a.referral_id===r.referral_id&&a.case_id===r.case_id);\nif(found.length!==1||found[0].is_test!==true||found[0].dispatch_allowed!==false||!found[0].assignment_id){\n  throw new Error('Exactly one matching synthetic doctor assignment required');\n}\nconst a=found[0];\nconst replayCompleted=a.status==='completed'&&r.status==='completed';\nconst live=r.status==='doctor_assigned';\nlet suffix, body;\nif(x.action==='accept'){\n  if(!((live&&['requested','accepted'].includes(a.status))||replayCompleted)){\n    throw new Error('Assignment is not eligible for demo acceptance');\n  }\n  suffix='decision';body={doctor_staff_id:x.doctor_staff_id,decision:'accepted'};\n}else if(x.action==='decline'){\n  if(!((live&&a.status==='requested')||(r.status==='officer_approved'&&a.status==='declined'))){\n    throw new Error('Assignment is not eligible for demo decline');\n  }\n  suffix='decision';body={doctor_staff_id:x.doctor_staff_id,decision:'declined'};\n}else{\n  if(!((live&&a.status==='accepted')||replayCompleted)){\n    throw new Error('Demo visit completion requires a previously accepted assignment');\n  }\n  suffix='complete';body={doctor_staff_id:x.doctor_staff_id};\n}\nreturn [{json:{...x,assignment_id:a.assignment_id,endpoint_suffix:suffix,body}}];"
+      },
+      "id": "012dc4fa-7382-40f9-8cca-679e8c78369a",
+      "name": "Build Validated Doctor Action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://127.0.0.1:8001/internal/veterinary/demo/referrals/' + encodeURIComponent($json.referral_id) + '/assignments/' + encodeURIComponent($json.assignment_id) + '/' + $json.endpoint_suffix }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "id": "f2b087de-ff37-4a59-8668-cdf2f934cdae",
+      "name": "Record Simulated Doctor Action",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items=$input.all(),x=$('Build Validated Doctor Action').first().json;\nif(items.length!==1)throw new Error('Expected one assignment response');\nconst a=items[0].json;\nconst permitted=x.action==='accept'?['accepted','completed']:x.action==='decline'?['declined']:['completed'];\nif(a.referral_id!==x.referral_id||a.assignment_id!==x.assignment_id||a.case_id!==x.case_id||\n   a.staff_id!==x.doctor_staff_id||a.is_test!==true||a.dispatch_allowed!==false||\n   !permitted.includes(a.status)||!a.responded_at||(a.status==='completed'&&!a.completed_at)){\n  throw new Error('Demo doctor response did not match the requested action');\n}\nreturn [{json:{...x,assignment_status:a.status}}];"
+      },
+      "id": "a21d7196-28f3-477a-bce7-a9aa280f96d1",
+      "name": "Verify Doctor Action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://127.0.0.1:8001/internal/veterinary/demo/referrals/' + encodeURIComponent($json.referral_id) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "f9819750-ef38-4ba2-9626-ce922c49aca0",
+      "name": "Read Updated Referral History",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items=$input.all(),x=$('Verify Doctor Action').first().json;\nif(items.length!==1) throw new Error('Expected one referral history');\nconst d=items[0].json,r=d.referral;\nif(!r||r.referral_id!==x.referral_id||r.case_id!==x.case_id||r.is_test!==true||\n  r.dispatch_allowed!==false||!Array.isArray(d.assignments)||!Array.isArray(d.events)){\n  throw new Error('Invalid demo referral history');\n}\nconst a=d.assignments.find(a=>a.assignment_id===x.assignment_id);\nif(!a||a.referral_id!==x.referral_id||a.case_id!==x.case_id||a.staff_id!==x.doctor_staff_id||\n  a.is_test!==true||a.dispatch_allowed!==false||a.status!==x.assignment_status){\n  throw new Error('Recorded assignment status differs from action result');\n}\nconst expectedReferral=a.status==='completed'?'completed':a.status==='declined'?'officer_approved':'doctor_assigned';\nif(r.status!==expectedReferral||\n  !d.events.some(e=>e.event_type==='doctor_assignment_status'&&e.assignment_id===a.assignment_id&&\n     e.new_status===a.status&&e.actor_role==='demo_doctor'&&e.actor_staff_id===x.doctor_staff_id)){\n  throw new Error('Demo tracking status or audit event does not match');\n}\nreturn [{json:{test_passed:true,mode:'demo',action:x.action,tracking_id:x.tracking_id,\n  referral_id:r.referral_id,case_id:r.case_id,assignment_id:a.assignment_id,doctor_staff_id:a.staff_id,\n  assignment_status:a.status,referral_status:r.status,responded_at:a.responded_at,\n  completed_at:a.completed_at,audit_event_count:d.events.length,\n  next_action:a.status==='accepted'?'await_explicit_demo_completion':\n    a.status==='completed'?'demo_referral_completed':'review_another_demo_doctor',\n  actual_visit_verified:false,actual_notification_sent:false,dispatch_allowed:false}}];"
+      },
+      "id": "694b3c94-d799-4108-aa6c-99ba59f42727",
+      "name": "Verify Referral Tracking Status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Demo Doctor Trigger": {
+      "main": [
+        [
+          {
+            "node": "Select Explicit Doctor Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Explicit Doctor Action": {
+      "main": [
+        [
+          {
+            "node": "Read Current Demo Assignment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Current Demo Assignment": {
+      "main": [
+        [
+          {
+            "node": "Build Validated Doctor Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Validated Doctor Action": {
+      "main": [
+        [
+          {
+            "node": "Record Simulated Doctor Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Simulated Doctor Action": {
+      "main": [
+        [
+          {
+            "node": "Verify Doctor Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Doctor Action": {
+      "main": [
+        [
+          {
+            "node": "Read Updated Referral History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Updated Referral History": {
+      "main": [
+        [
+          {
+            "node": "Verify Referral Tracking Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

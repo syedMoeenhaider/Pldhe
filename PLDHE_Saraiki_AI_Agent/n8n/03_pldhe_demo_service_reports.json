@@ -1,0 +1,305 @@
+{
+  "name": "PLDHE - 03 Demo Service Reports (Read Only)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "16d0ec77-f6f1-4e95-81da-cb4171b22322",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Fixed local DEMO fixtures; replace with validated intake only in a later workflow.\nconst fixtures = [\n  {\n    \"service_type\": \"sick_animal\",\n    \"tracking_id\": \"PLDHE-31CD89B430AFE8926EBF\",\n    \"case_id\": \"514dae8b-bc01-4fa3-8c92-d55325a039ad\",\n    \"referral_id\": \"4fc9f62e-6e19-4445-bee2-ca70e359c822\"\n  },\n  {\n    \"service_type\": \"vaccination\",\n    \"tracking_id\": \"PLDHE-21CA532AEDBB6EE9307F\",\n    \"case_id\": \"cc88a18e-8461-43d4-a8cc-f49a48da3dce\"\n  },\n  {\n    \"service_type\": \"complaint\",\n    \"tracking_id\": \"PLDHE-8FF0C29117C01B0B27B0\",\n    \"case_id\": \"3a41107a-c2cb-4be0-9dc2-4f87796c40b8\"\n  }\n];\nreturn fixtures.map(json => ({ json }));"
+      },
+      "id": "fa87dac1-1776-413c-af9f-6043d7248d83",
+      "name": "Load Demo Tracking IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "fd9e311f-df69-4dbb-894c-2a43e361b8c1",
+                    "leftValue": "={{ $json.service_type }}",
+                    "rightValue": "sick_animal",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Veterinary"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "11c4fe7d-4752-486a-9cd2-e9be7de58e20",
+                    "leftValue": "={{ $json.service_type }}",
+                    "rightValue": "vaccination",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Vaccination"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "680c6b6b-a3e5-4f47-808a-520c6c7db3a9",
+                    "leftValue": "={{ $json.service_type }}",
+                    "rightValue": "complaint",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Complaint"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f7cea4cf-d315-4624-a319-340ef97e2130",
+      "name": "Service Type Router",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        500,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://127.0.0.1:8001/internal/veterinary/demo/referrals/' + encodeURIComponent($json.referral_id) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "5e6f8235-2b78-4bc9-b702-8eed5bb7e1da",
+      "name": "Read Veterinary Referral",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://127.0.0.1:8001/internal/services/vaccination/' + encodeURIComponent($json.tracking_id) + '/details' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "b1be7ed9-52d5-47c4-a420-a106656949c6",
+      "name": "Read Vaccination Details",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://127.0.0.1:8001/internal/services/complaints/' + encodeURIComponent($json.tracking_id) + '/draft' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "631937a7-7fb4-4ca6-bc98-d4ace117b577",
+      "name": "Read Complaint Draft",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\n// Read-only integration assertions for the existing synthetic completed referral.\nconst expected = {\"service_type\": \"sick_animal\", \"tracking_id\": \"PLDHE-31CD89B430AFE8926EBF\", \"case_id\": \"514dae8b-bc01-4fa3-8c92-d55325a039ad\", \"referral_id\": \"4fc9f62e-6e19-4445-bee2-ca70e359c822\"};\nreturn $input.all().map(({json: data}) => {\n  const r = data.referral;\n  const assignments = data.assignments;\n  const events = data.events;\n  if (!r || r.referral_id !== expected.referral_id || r.case_id !== expected.case_id ||\n      r.is_test !== true || r.dispatch_allowed !== false || r.status !== 'completed' ||\n      !Array.isArray(assignments) || !assignments.length ||\n      !assignments.every(a => a.referral_id === r.referral_id && a.case_id === r.case_id &&\n        a.is_test === true && a.dispatch_allowed === false) ||\n      !assignments.some(a => a.status === 'completed') ||\n      !Array.isArray(events) || !events.some(e => e.new_status === 'completed')) {\n    throw new Error('Veterinary demo lifecycle verification failed');\n  }\n  return {json: {\n    test_passed: true, mode: 'demo', service_type: expected.service_type,\n    tracking_id: expected.tracking_id, case_id: r.case_id,\n    referral_status: r.status, assignment_statuses: assignments.map(a => a.status),\n    audit_event_count: events.length, dispatch_allowed: false\n  }};\n});"
+      },
+      "id": "37947817-25d6-42a9-9aab-5d4817217a93",
+      "name": "Verify Veterinary Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1110,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\n// Unknown vaccination facts remain unknown; no recommendation is generated.\nconst expected = {\"service_type\": \"vaccination\", \"tracking_id\": \"PLDHE-21CA532AEDBB6EE9307F\", \"case_id\": \"cc88a18e-8461-43d4-a8cc-f49a48da3dce\"};\nreturn $input.all().map(({json: d}) => {\n  if (d.tracking_id !== expected.tracking_id || d.case_id !== expected.case_id ||\n      d.is_test !== true || d.dispatch_allowed !== false || d.case_status !== 'routing' ||\n      d.animal_species !== 'cattle' || d.vaccine_name !== null ||\n      d.last_vaccination_date !== null || !Array.isArray(d.missing_fields) ||\n      !d.missing_fields.includes('vaccine_name') ||\n      !d.missing_fields.includes('last_vaccination_date') ||\n      d.guidance_status !== 'needs_verified_guidance') {\n    throw new Error('Vaccination demo intake verification failed');\n  }\n  return {json: {\n    test_passed: true, mode: 'demo', service_type: expected.service_type,\n    tracking_id: d.tracking_id, case_id: d.case_id,\n    animal_species: d.animal_species, missing_fields: d.missing_fields,\n    guidance_status: d.guidance_status, dispatch_allowed: false\n  }};\n});"
+      },
+      "id": "fb589256-f76f-4944-b028-68d99eb620ec",
+      "name": "Verify Vaccination Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1110,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\n// A pending draft is never reported as an officially submitted complaint.\nconst expected = {\"service_type\": \"complaint\", \"tracking_id\": \"PLDHE-8FF0C29117C01B0B27B0\", \"case_id\": \"3a41107a-c2cb-4be0-9dc2-4f87796c40b8\"};\nreturn $input.all().map(({json: d}) => {\n  if (d.tracking_id !== expected.tracking_id || d.case_id !== expected.case_id ||\n      d.is_test !== true || d.dispatch_allowed !== false || d.case_status !== 'routing' ||\n      d.draft_status !== 'review_required' || d.submission_status !== 'pending' ||\n      d.official_reference !== null ||\n      !Array.isArray(d.required_before_dispatch) || !d.required_before_dispatch.length) {\n    throw new Error('Complaint demo draft verification failed');\n  }\n  return {json: {\n    test_passed: true, mode: 'demo', service_type: expected.service_type,\n    tracking_id: d.tracking_id, case_id: d.case_id,\n    draft_status: d.draft_status, submission_status: d.submission_status,\n    official_reference: null, dispatch_allowed: false\n  }};\n});"
+      },
+      "id": "27ccd919-f9ca-4548-98e2-3e5941aa905e",
+      "name": "Verify Complaint Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1110,
+        260
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Load Demo Tracking IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Demo Tracking IDs": {
+      "main": [
+        [
+          {
+            "node": "Service Type Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Service Type Router": {
+      "main": [
+        [
+          {
+            "node": "Read Veterinary Referral",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Vaccination Details",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Complaint Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Veterinary Referral": {
+      "main": [
+        [
+          {
+            "node": "Verify Veterinary Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Vaccination Details": {
+      "main": [
+        [
+          {
+            "node": "Verify Vaccination Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Complaint Draft": {
+      "main": [
+        [
+          {
+            "node": "Verify Complaint Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}

@@ -1,0 +1,225 @@
+{
+  "name": "PLDHE - 04 Demo Veterinary Referral Handoff",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "35d7b863-6470-483d-9937-33c4b45fa1c1",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1a49877-0452-4d7b-a2a0-9b9b405bdee1",
+              "name": "intake_id",
+              "value": "c0494f43-a655-4eae-9b73-0a4ab2cd027c",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0ac76946-8215-466d-ac6e-c3c3748e8228",
+      "name": "Select Demo Intake",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://127.0.0.1:8001/internal/conversations/demo/' + encodeURIComponent($json.intake_id) + '/case' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "8c080a08-cc4a-4e79-866c-f0dae1ed1429",
+      "name": "Read Conversation Case",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\nif (items.length !== 1) throw new Error('One confirmed demo intake is required');\nconst {intake: i, case: c, routing_job: j, dispatch_allowed: dispatch, confirmation_is_real_consent: consent} = items[0].json;\nconst uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nif (!i || !c || !j || !uuid.test(c.case_id) || typeof c.tracking_id !== 'string' ||\n  !c.tracking_id.startsWith('PLDHE-') || !uuid.test(c.session_id) || !uuid.test(i.intake_id) ||\n  i.case_id !== c.case_id || i.session_id !== c.session_id || i.state !== 'case_created' ||\n  i.is_test !== true || c.is_test !== true || i.dispatch_allowed !== false ||\n  dispatch !== false || consent !== false || i.confirmation_is_real_consent !== false ||\n  i.confirmed_at == null || i.report_revision < 1 || i.report_revision !== i.confirmed_revision ||\n  i.service_type !== 'sick_animal' || c.service_type !== 'sick_animal' || c.status !== 'routing' ||\n  j.workflow_type !== 'route_case' || j.status !== 'succeeded') {\n  throw new Error('Case must be a confirmed and internally routed synthetic sick-animal case');\n}\nreturn [{json:{intake_id:i.intake_id,case_id:c.case_id,tracking_id:c.tracking_id}}];"
+      },
+      "id": "2cad8d71-ccc5-4614-a253-6a64acc03daf",
+      "name": "Verify Routed Case",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://127.0.0.1:8001/internal/veterinary/cases/' + encodeURIComponent($json.tracking_id) + '/routing-preview?mode=demo' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "74163017-0016-47d3-b816-07e5f8b9486b",
+      "name": "Preview Demo Directory",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\nconst requested = $('Verify Routed Case').first().json;\nif (items.length !== 1) throw new Error('Expected one directory preview');\nconst d = items[0].json;\nconst center = d.suggested_center, officer = d.suggested_officer;\nconst uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nif (d.mode !== 'demo' || d.dispatch_allowed !== false ||\n  d.case_id !== requested.case_id || d.tracking_id !== requested.tracking_id ||\n  d.case_status !== 'routing' || d.status !== 'demo_match' ||\n  !center || !officer || !uuid.test(center.center_id) || !uuid.test(officer.staff_id) ||\n  center.is_test !== true || center.active !== false || center.verified_at !== null ||\n  officer.is_test !== true || officer.active !== false || officer.verified_at !== null ||\n  officer.center_id !== center.center_id || officer.role !== 'officer') {\n  throw new Error('No unique eligible synthetic center/officer match; no referral created');\n}\n// This workflow creates at most one referral per case. The case UUID is a\n// stable idempotency key in the referral API's separate request namespace.\nreturn [{json:{tracking_id:requested.tracking_id,case_id:requested.case_id,\n  center_id:center.center_id,officer_staff_id:officer.staff_id,\n  idempotency_key:requested.case_id}}];"
+      },
+      "id": "e833c62d-c91d-4e71-a1b6-864d95860d9d",
+      "name": "Build Referral Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8001/internal/veterinary/demo/referrals",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({tracking_id: $json.tracking_id, center_id: $json.center_id, officer_staff_id: $json.officer_staff_id, idempotency_key: $json.idempotency_key}) }}"
+      },
+      "id": "5b709d60-bfd6-4195-b935-6b7ed0bf0e7b",
+      "name": "Create Demo Referral",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\nconst expected = $('Build Referral Request').first().json;\nif (items.length !== 1) throw new Error('Expected one referral record');\nconst r=items[0].json;\nconst validStatus = ['pending_officer_review','officer_approved','doctor_assigned','completed','rejected','cancelled'];\nif (typeof r.referral_id !== 'string' || !r.referral_id ||\n    r.case_id !== expected.case_id || r.center_id !== expected.center_id ||\n    r.officer_staff_id !== expected.officer_staff_id || r.is_test !== true ||\n    r.dispatch_allowed !== false || !validStatus.includes(r.status)) {\n  throw new Error('Referral record does not match the demo request');\n}\nreturn [{json:{test_passed:true,mode:'demo',tracking_id:expected.tracking_id,\n  case_id:r.case_id,referral_id:r.referral_id,center_id:r.center_id,\n  officer_staff_id:r.officer_staff_id,referral_status:r.status,\n  next_action:r.status==='pending_officer_review' ? 'await_demo_officer_decision' : 'read_current_referral',\n  dispatch_allowed:false,actual_notification_sent:false}}];"
+      },
+      "id": "ae16dcd9-0f49-471f-8d17-336cf75147d9",
+      "name": "Verify Referral Handoff",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Select Demo Intake",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Demo Intake": {
+      "main": [
+        [
+          {
+            "node": "Read Conversation Case",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Conversation Case": {
+      "main": [
+        [
+          {
+            "node": "Verify Routed Case",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Routed Case": {
+      "main": [
+        [
+          {
+            "node": "Preview Demo Directory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preview Demo Directory": {
+      "main": [
+        [
+          {
+            "node": "Build Referral Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Referral Request": {
+      "main": [
+        [
+          {
+            "node": "Create Demo Referral",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Demo Referral": {
+      "main": [
+        [
+          {
+            "node": "Verify Referral Handoff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}

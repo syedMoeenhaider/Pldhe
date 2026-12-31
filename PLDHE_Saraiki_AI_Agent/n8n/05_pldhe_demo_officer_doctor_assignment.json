@@ -1,0 +1,307 @@
+{
+  "name": "PLDHE - 05 Demo Officer Approval and Doctor Assignment",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "30defab4-fe23-4758-bfaa-92629294cb91",
+      "name": "Manual Demo Officer Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b231b7d6-b4d9-401d-8ff9-5c3226dd7445",
+              "name": "referral_id",
+              "value": "1dff552d-efed-4743-8460-7ba236fe9fb4",
+              "type": "string"
+            },
+            {
+              "id": "58d58709-bb1c-460a-b778-492881f3d99a",
+              "name": "case_id",
+              "value": "6cc08f6b-3890-431c-8723-41b153066845",
+              "type": "string"
+            },
+            {
+              "id": "8ec7d992-4f75-433f-8c0e-5098c7a8e5f3",
+              "name": "officer_staff_id",
+              "value": "cf997123-2c8f-4085-a4f8-65b6c3c9c86d",
+              "type": "string"
+            },
+            {
+              "id": "dc8602f8-5816-4647-b821-e07fee5b1048",
+              "name": "doctor_staff_id",
+              "value": "56174d4c-24a3-4c4d-bade-3be0b3c30d46",
+              "type": "string"
+            },
+            {
+              "id": "b4861dd1-8de7-48a9-b593-dcc13ea38c5e",
+              "name": "decision",
+              "value": "approved",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f69311db-78e0-4050-94c9-2575b542186d",
+      "name": "Explicit Demo Officer Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://127.0.0.1:8001/internal/veterinary/demo/referrals/' + encodeURIComponent($json.referral_id) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "76693a8e-01f0-4dd2-831a-a9b1a3ff9216",
+      "name": "Read Demo Referral",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items=$input.all(), x=$('Explicit Demo Officer Input').first().json;\nif(items.length!==1) throw new Error('Expected one demo referral');\nconst d=items[0].json, r=d.referral;\nconst valid=['pending_officer_review','officer_approved','doctor_assigned','completed'];\nif(x.decision!=='approved'||!r||r.referral_id!==x.referral_id||r.case_id!==x.case_id||\n   r.officer_staff_id!==x.officer_staff_id||r.is_test!==true||r.dispatch_allowed!==false||\n   !valid.includes(r.status)||typeof r.center_id!=='string'||!Array.isArray(d.assignments)){\n  throw new Error('Explicit demo approval and matching synthetic referral are required');\n}\nif ((r.status==='doctor_assigned'||r.status==='completed') &&\n    !d.assignments.some(a=>a.staff_id===x.doctor_staff_id&&a.is_test===true&&a.dispatch_allowed===false&&\n      a.referral_id===r.referral_id&&a.case_id===r.case_id&&['requested','accepted','completed'].includes(a.status))) {\n  throw new Error('A different doctor is already assigned; no changes made');\n}\nif(d.assignments.some(a=>a.staff_id===x.doctor_staff_id&&['declined','cancelled'].includes(a.status))){\n  throw new Error('Selected demo doctor previously declined or was cancelled');\n}\nreturn [{json:{...x,center_id:r.center_id}}];"
+      },
+      "id": "4752bab1-3b43-4682-83f5-38c21d90184a",
+      "name": "Validate Referral for Officer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://127.0.0.1:8001/internal/veterinary/centers/' + encodeURIComponent($json.center_id) + '/staff?mode=demo' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "f8fb116e-a16a-4dd1-af1f-63b05a776a34",
+      "name": "Read Demo Center Staff",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items=$input.all(), x=$('Validate Referral for Officer').first().json;\nif(items.length!==1) throw new Error('Expected one staff directory result');\nconst d=items[0].json;\nconst eligible=(s,id,role)=>s.staff_id===id&&s.role===role&&s.center_id===x.center_id&&\n  s.is_test===true&&s.active===false&&s.verified_at===null;\nif(d.mode!=='demo'||d.truncated!==false||!d.center||d.center.center_id!==x.center_id||\n    d.center.is_test!==true||d.center.active!==false||d.center.verified_at!==null||\n    !Array.isArray(d.staff)||!d.staff.some(s=>eligible(s,x.officer_staff_id,'officer'))||\n    !d.staff.some(s=>eligible(s,x.doctor_staff_id,'doctor'))){\n  throw new Error('Selected officer and doctor must both be eligible synthetic staff at the matched center');\n}\nreturn [{json:x}];"
+      },
+      "id": "ea790a9b-4431-4024-877f-308d9a6513b9",
+      "name": "Validate Selected Demo Staff",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://127.0.0.1:8001/internal/veterinary/demo/referrals/' + encodeURIComponent($json.referral_id) + '/officer-decision' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({officer_staff_id: $json.officer_staff_id, decision: $json.decision}) }}"
+      },
+      "id": "7c61f95f-c3e5-4cd2-8d43-7479fab211a6",
+      "name": "Record Simulated Officer Approval",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items=$input.all(),x=$('Validate Selected Demo Staff').first().json;\nif(items.length!==1) throw new Error('Expected one officer decision');\nconst r=items[0].json;\nif(r.referral_id!==x.referral_id||r.case_id!==x.case_id||r.center_id!==x.center_id||\n  r.officer_staff_id!==x.officer_staff_id||r.is_test!==true||r.dispatch_allowed!==false||\n  !['officer_approved','doctor_assigned','completed'].includes(r.status)||!r.officer_decided_at){\n  throw new Error('Demo officer approval was not verified; doctor will not be assigned');\n}\nreturn [{json:x}];"
+      },
+      "id": "dddf4c6a-6af1-4408-84a7-a90aca4c78b1",
+      "name": "Verify Approval Before Assignment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://127.0.0.1:8001/internal/veterinary/demo/referrals/' + encodeURIComponent($json.referral_id) + '/assign-doctor' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({officer_staff_id: $json.officer_staff_id, doctor_staff_id: $json.doctor_staff_id}) }}"
+      },
+      "id": "a5e96483-6cc7-4870-9911-adb070ce05ee",
+      "name": "Create Demo Doctor Assignment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items=$input.all(),x=$('Verify Approval Before Assignment').first().json;\nif(items.length!==1) throw new Error('Expected one demo assignment');\nconst a=items[0].json;\nif(!a.assignment_id||a.referral_id!==x.referral_id||a.case_id!==x.case_id||\n   a.staff_id!==x.doctor_staff_id||a.is_test!==true||a.dispatch_allowed!==false||\n   a.assigned_by!==('demo_officer:'+x.officer_staff_id)||\n   !['requested','accepted','completed'].includes(a.status)){\n  throw new Error('Demo assignment does not match the explicit approval and doctor');\n}\nreturn [{json:{test_passed:true,mode:'demo',referral_id:a.referral_id,case_id:a.case_id,\n   assignment_id:a.assignment_id,officer_staff_id:x.officer_staff_id,doctor_staff_id:a.staff_id,\n   assignment_status:a.status,next_action:a.status==='requested'?'await_demo_doctor_decision':'read_current_assignment',\n   actual_notification_sent:false,dispatch_allowed:false}}];"
+      },
+      "id": "9572ca32-503c-44a7-9a7e-e2b18abc3864",
+      "name": "Verify Doctor Assignment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Demo Officer Trigger": {
+      "main": [
+        [
+          {
+            "node": "Explicit Demo Officer Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Explicit Demo Officer Input": {
+      "main": [
+        [
+          {
+            "node": "Read Demo Referral",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Demo Referral": {
+      "main": [
+        [
+          {
+            "node": "Validate Referral for Officer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Referral for Officer": {
+      "main": [
+        [
+          {
+            "node": "Read Demo Center Staff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Demo Center Staff": {
+      "main": [
+        [
+          {
+            "node": "Validate Selected Demo Staff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Selected Demo Staff": {
+      "main": [
+        [
+          {
+            "node": "Record Simulated Officer Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Simulated Officer Approval": {
+      "main": [
+        [
+          {
+            "node": "Verify Approval Before Assignment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Approval Before Assignment": {
+      "main": [
+        [
+          {
+            "node": "Create Demo Doctor Assignment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Demo Doctor Assignment": {
+      "main": [
+        [
+          {
+            "node": "Verify Doctor Assignment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

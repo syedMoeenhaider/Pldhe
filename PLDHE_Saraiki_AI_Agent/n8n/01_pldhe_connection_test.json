@@ -1,0 +1,79 @@
+{
+  "name": "PLDHE - 01 Backend Connection Test",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "fd809a78-84cc-42a1-a33f-15ca5544ae94",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8001/ready",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "5066a311-15b2-4221-8b90-1a588416ec33",
+      "name": "Check Database Readiness",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8001/cases/PLDHE-31CD89B430AFE8926EBF",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "f1e2fba4-b4af-4500-bfa2-f1b2213b99b6",
+      "name": "Read Test Case",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Check Database Readiness",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Database Readiness": {
+      "main": [
+        [
+          {
+            "node": "Read Test Case",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}

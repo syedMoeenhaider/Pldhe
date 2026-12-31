@@ -1,0 +1,338 @@
+{
+  "name": "PLDHE - 02 Internal Case Router (Manual Test)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "84ebcb1d-3f36-450b-ab55-d19cbf5e4266",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8001/internal/automation/jobs/claim",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "cbf6997b-7e9c-471c-a19a-a7d352482dba",
+      "name": "Claim Routing Job",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "140a9f61-9f69-4258-9c6b-b5b36486f8ef",
+                    "leftValue": "={{ $json.job ? $json.job.service_type : '' }}",
+                    "rightValue": "sick_animal",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Veterinary"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "a87f40e9-d766-4f07-9646-9a5a5161c519",
+                    "leftValue": "={{ $json.job ? $json.job.service_type : '' }}",
+                    "rightValue": "vaccination",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Vaccination"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "f9817b05-e82b-4dfb-a431-833772510662",
+                    "leftValue": "={{ $json.job ? $json.job.service_type : '' }}",
+                    "rightValue": "complaint",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Complaint"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d932c895-2988-4518-8e56-3c70bba85516",
+      "name": "Service Type Router",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a20c070b-603c-4711-b323-9e58ec5b2a55",
+              "name": "job_id",
+              "value": "={{ $json.job.job_id }}",
+              "type": "string"
+            },
+            {
+              "id": "1786717f-c0b2-44a4-b6c7-2a5c583cbf92",
+              "name": "lease_token",
+              "value": "={{ $json.job.lease_token }}",
+              "type": "string"
+            },
+            {
+              "id": "2f1be281-86ad-41cc-884c-b900aaf4fac2",
+              "name": "route",
+              "value": "veterinary",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6ce3906b-9b66-4de5-b4b2-bdc535979732",
+      "name": "Prepare Veterinary Route",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        740,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "be723e7e-7f82-4173-b208-427958ebfc43",
+              "name": "job_id",
+              "value": "={{ $json.job.job_id }}",
+              "type": "string"
+            },
+            {
+              "id": "c0554a72-06d0-41f8-bcae-22ff5c25e6d1",
+              "name": "lease_token",
+              "value": "={{ $json.job.lease_token }}",
+              "type": "string"
+            },
+            {
+              "id": "8ef970ed-54bb-4d89-9b7c-ea749b5be89e",
+              "name": "route",
+              "value": "vaccination",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "eb67c130-d2ce-4652-83a3-226ba7d671e3",
+      "name": "Prepare Vaccination Route",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        740,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c48c5fd6-94d4-4ba2-838c-b2e6d7906859",
+              "name": "job_id",
+              "value": "={{ $json.job.job_id }}",
+              "type": "string"
+            },
+            {
+              "id": "1475f229-c267-49e9-914a-717d50b11bd8",
+              "name": "lease_token",
+              "value": "={{ $json.job.lease_token }}",
+              "type": "string"
+            },
+            {
+              "id": "b59e87c1-1804-4ada-aa2b-c618908177fe",
+              "name": "route",
+              "value": "complaint",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "18f53b62-62c1-4a4c-9134-fc376e9eea67",
+      "name": "Prepare Complaint Route",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        740,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://127.0.0.1:8001/internal/automation/jobs/' + $json.job_id + '/complete' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 10000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({lease_token: $json.lease_token, route: $json.route}) }}"
+      },
+      "id": "2b1a5767-1aa0-471e-825a-92e2fae8884c",
+      "name": "Complete Internal Routing",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Claim Routing Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim Routing Job": {
+      "main": [
+        [
+          {
+            "node": "Service Type Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Service Type Router": {
+      "main": [
+        [
+          {
+            "node": "Prepare Veterinary Route",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Vaccination Route",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Complaint Route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Veterinary Route": {
+      "main": [
+        [
+          {
+            "node": "Complete Internal Routing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Vaccination Route": {
+      "main": [
+        [
+          {
+            "node": "Complete Internal Routing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Complaint Route": {
+      "main": [
+        [
+          {
+            "node": "Complete Internal Routing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}
