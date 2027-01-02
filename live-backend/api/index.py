@@ -12,7 +12,10 @@ from typing import Optional, List
 import json as _json, urllib.request
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from mangum import Mangum
+try:
+    from mangum import Mangum
+except Exception:
+    Mangum=None
 from pydantic import BaseModel
 from sqlalchemy import (JSON, Boolean, Column, Date, DateTime, Float, ForeignKey,
                         Integer, String, Text, create_engine, func, select)
@@ -178,10 +181,19 @@ TABLES = [Farmer, FarmerContact, FarmerLocation, CallSession, ServiceCase, CaseS
           ConversationVaccinationDetail, ConversationIntakeEvent, Animal, Vaccination,
           HelplineCall, OutbreakAlert]
 _tables_ready = False
+DB_MODE = "postgres" if DATABASE_URL.startswith("postgresql") else "sqlite"
 def ensure_tables():
-    global _tables_ready
-    if not _tables_ready:
-        Base.metadata.create_all(engine); _tables_ready = True
+    global _tables_ready, engine, Session, DB_MODE
+    if _tables_ready: return
+    try:
+        Base.metadata.create_all(engine)
+    except Exception:
+        # Env DB unreachable (e.g. paused Supabase): labelled ephemeral fallback
+        engine = create_engine("sqlite:////tmp/pldhe.db", poolclass=NullPool)
+        Session = sessionmaker(bind=engine, expire_on_commit=False)
+        DB_MODE = "sqlite_fallback_env_db_unreachable_ephemeral"
+        Base.metadata.create_all(engine)
+    _tables_ready = True
 
 # ---- triage (deterministic, explainable; adapted from Backend A rules) ----
 RULES = [
@@ -329,7 +341,7 @@ def health():
     ensure_tables()
     with Session() as db:
         counts={t.__tablename__: db.execute(select(func.count()).select_from(t)).scalar() for t in TABLES}
-    return {"status":"ok","database":"connected","tables":len(TABLES),"table_counts":counts,
+    return {"status":"ok","database":DB_MODE,"tables":len(TABLES),"table_counts":counts,
             "automation":"backend-run (triage+dispatch+auto-assign); n8n not hosted",
             "gemini_configured": bool(os.environ.get("GEMINI_API_KEY"))}
 @app.post("/api/v1/farmers")
@@ -611,4 +623,4 @@ def ai_reply(body: AIIn):
              "status":f"Tuhaday case di halat: {facts.get('status','maloom nahi')}."}
     return {"source":"rule_fallback_no_gemini_key_on_host","reply":replies.get(body.state or "greeting",replies["greeting"])}
 
-handler = Mangum(app)
+handler = Mangum(app) if Mangum else app
